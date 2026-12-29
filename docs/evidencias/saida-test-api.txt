@@ -1,0 +1,139 @@
+Execucao de 29/12/2026 16:06:03
+
+=== 1. Service Discovery e Swagger agregado ===
+        api-gateway:8080 [UP]
+        matriculas-service:8082 [UP]
+        planos-service:8081 [UP]
+        planos-service:8091 [UP]
+[OK]    Eureka tem 4 instancias, sendo 2 do planos-service
+[OK]    Contrato OpenAPI do planos-service pelo gateway
+[OK]    Contrato OpenAPI do matriculas-service pelo gateway
+[OK]    Swagger UI do gateway lista os dois contratos
+
+=== 2. Load balancing (round-robin) ===
+[OK]    Gateway -> planos-service alterna 8081 e 8091
+        8091 -> 8081 -> 8091 -> 8081 -> 8091 -> 8081
+[OK]    matriculas-service -> planos-service (RestClient @LoadBalanced) alterna
+        planos-service:8081 -> planos-service:8091 -> planos-service:8081 -> planos-service:8091 -> planos-service:8081 -> planos-service:8091
+
+=== 3. CRUD ===
+[OK]    Criar instrutor
+        HTTP 201
+[OK]    Atualizar instrutor
+        HTTP 200
+[OK]    Criar modalidade
+        HTTP 201
+[OK]    Atualizar modalidade para 2 vagas
+        HTTP 200
+[OK]    Criar plano
+        HTTP 201
+[OK]    Atualizar plano
+        HTTP 200
+[OK]    Buscar plano atualizado
+[OK]    Criar 6 alunos
+[OK]    Atualizar aluno
+[OK]    Listar alunos
+        HTTP 200
+
+=== 4. Validacao e erros padronizados ===
+[OK]    Aluno invalido
+        HTTP 400 | Um ou mais campos são inválidos.
+        cpf: CPF inválido | dataNascimento: A data de nascimento deve estar no passado | email: E-mail inválido | nome: O nome é obrigatório
+[OK]    O erro aponta os 4 campos e traz o correlationId
+[OK]    JSON malformado
+        HTTP 400 | Failed to read request
+[OK]    ID que nao e numero
+        HTTP 400 | Failed to convert 'id' with value: 'abc'
+[OK]    Plano inexistente
+        HTTP 404 | Plano não encontrado(a) com ID: 99999
+[OK]    Metodo nao permitido
+        HTTP 405 | Method 'DELETE' is not supported.
+[OK]    CPF repetido
+        HTTP 409 | O registro duplica um valor único ou ainda é usado por outro registro.
+[OK]    Excluir instrutor que ainda da aula
+        HTTP 409 | O registro duplica um valor único ou ainda é usado por outro registro.
+[OK]    Endpoint interno nao e exposto pelo gateway
+        HTTP 404
+
+=== 5. Regras de negocio ===
+[OK]    Plano inativo
+        HTTP 422 | O plano 'Promo Verão Passado' não está mais à venda.
+[OK]    Plano inexistente
+        HTTP 422 | O plano 99999 não existe.
+[OK]    Modalidade fora do plano
+        HTTP 422 | O plano 'Essencial Mensal' não inclui a modalidade 5.
+[OK]    Modalidade suspensa
+        HTTP 422 | A modalidade 'Hidroginástica' está inativa.
+[OK]    Modalidade lotada (Pilates Solo, 2 de 2 vagas)
+        HTTP 409 | Não há vagas livres na modalidade 'Pilates Solo'.
+[OK]    Matricular aluno
+        HTTP 201
+[OK]    O valor contratado e o do plano
+[OK]    Gerou 3 mensalidades (plano de 3 meses)
+        2027-01-10, 2027-02-10, 2027-03-10
+[OK]    Segunda matricula do mesmo aluno
+        HTTP 409 | O aluno já possui uma matrícula ativa.
+[OK]    A vaga foi ocupada
+[OK]    Pagar mensalidade
+        HTTP 200
+[OK]    Pagar a mesma mensalidade de novo
+        HTTP 409 | A mensalidade já está PAGA.
+[OK]    Alterar dia de vencimento
+        HTTP 200
+[OK]    Primeiro check-in da semana
+        HTTP 201
+[OK]    Check-in acima do limite semanal (1)
+        HTTP 422 | Check-in recusado: o plano permite 1 check-in(s) por semana.
+[OK]    Check-in com mensalidade vencida (matricula 2)
+        HTTP 422 | Check-in recusado: há mensalidade vencida.
+[OK]    Excluir matricula ativa
+        HTTP 409 | Cancele a matrícula antes de excluí-la.
+[OK]    Cancelar matricula libera a vaga na hora
+        Matrícula cancelada e vaga liberada.
+[OK]    A vaga voltou
+[OK]    Cancelar de novo
+        HTTP 409 | A matrícula já está CANCELADA.
+[OK]    Excluir matricula cancelada
+        HTTP 204
+
+=== 6. Concorrencia: 6 alunos disputam 2 vagas ao mesmo tempo ===
+[OK]    Exatamente 2 matriculas aceitas e 4 recusadas
+        201, 201, 409, 409, 409, 409
+[OK]    Ocupacao final: 2 de 2
+
+=== 7. Experimento de caos ===
+[OK]    O circuito comeca fechado
+--- 7.1 Derruba so a instancia 8081
+        HTTP 200 em 91 ms | origem: planos-service:8091
+        HTTP 200 em 581 ms | origem: planos-service:8091
+        HTTP 200 em 605 ms | origem: planos-service:8091
+        HTTP 200 em 605 ms | origem: planos-service:8091
+[OK]    O Retry encontra a instancia 8091: o cliente nao percebe a queda
+--- 7.2 Derruba tambem a 8091: o planos-service saiu do ar
+        chamada 1: HTTP 200 em 1614 ms | origem: CACHE-LOCAL | circuito: CLOSED
+        chamada 2: HTTP 200 em 581 ms | origem: CACHE-LOCAL | circuito: OPEN
+        chamada 3: HTTP 200 em 59 ms | origem: CACHE-LOCAL | circuito: OPEN
+        chamada 4: HTTP 200 em 48 ms | origem: CACHE-LOCAL | circuito: OPEN
+        chamada 5: HTTP 200 em 48 ms | origem: CACHE-LOCAL | circuito: OPEN
+[OK]    Consulta degradada: responde o plano do cache local
+[OK]    O Circuit Breaker abriu
+[OK]    Com o circuito aberto a resposta e imediata (fail fast)
+        1614 ms na primeira chamada, 48 ms na ultima
+[OK]    Matricula nova e negada com seguranca
+        HTTP 503 | O catálogo de planos está fora do ar. A matrícula não foi feita; tente novamente em instantes.
+[OK]    A resposta traz Retry-After
+[OK]    Check-in continua funcionando sem o planos-service
+        HTTP 201
+[OK]    Cancelamento e aceito e a vaga fica pendente
+        Matrícula cancelada. A vaga será liberada assim que o serviço de planos voltar.
+--- 7.3 Recuperacao: as duas instancias voltam
+        circuito: CLOSED | origem: planos-service:8081
+[OK]    O circuito fechou sozinho
+[OK]    A vaga pendente foi liberada automaticamente
+        vagas ocupadas: 1
+
+=== 8. Limpeza dos dados de teste ===
+[OK]    Excluir alunos, plano, modalidade e instrutor
+        204, 204, 204, 204, 204, 204, 204, 204, 204
+
+Resultado: 60 OK, 0 falha(s)
