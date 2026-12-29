@@ -1,0 +1,15 @@
+target/
+logs/
+*.jar
+*.class
+*.log
+.idea/
+.vscode/
+*.iml
+.classpath
+.project
+.settings/
+venv/
+application-local.properties
+*.zip
+~$*
