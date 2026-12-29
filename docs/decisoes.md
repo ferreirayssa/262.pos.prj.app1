@@ -78,4 +78,4 @@ Outros erros possíveis:
 
 | Integrante | Responsabilidades |
 |---|---|
-| PREENCHER | Trabalho individual: todas as etapas do projeto |
+| Rayssa Ferreira da Silva | Trabalho individual: todas as etapas do projeto |

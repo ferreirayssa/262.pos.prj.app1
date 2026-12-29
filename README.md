@@ -8,7 +8,7 @@
 
 | Nome completo | Matrícula |
 |---|---|
-| PREENCHER | PREENCHER |
+| Rayssa Ferreira da Silva | 6924106480 |
 
 ## Resumo do sistema
 
@@ -128,3 +128,4 @@ Pasta [docs](docs/):
 - **O cache de planos fica na memória.** Ele se perde quando o `matriculas-service` reinicia.
 - **Vaga presa em um caso raro.** Se o `matriculas-service` for encerrado entre reservar a vaga e gravar a matrícula, a vaga fica ocupada sem dono. Uma rotina de conferência entre os dois serviços resolveria.
 - **O esquema do banco não tem versões.** Uma ferramenta como o Flyway permitiria evoluir as tabelas com segurança.
+- **Sem contêineres.** Empacotar os serviços com Docker facilitaria a instalação. Não foi feito porque o enunciado exige execução direta no Windows.
