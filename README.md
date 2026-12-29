@@ -34,10 +34,10 @@ Para instalar o que faltar, em um PowerShell como Administrador:
 
 ```powershell
 winget install --id EclipseAdoptium.Temurin.21.JDK -e
-winget install --id MariaDB.Server -e
+winget install --id MariaDB.Server -e --version 11.4.3.0 --interactive
 ```
 
-Guarde a senha de `root` definida na instalação do MariaDB. O `JAVA_HOME` deve apontar para o JDK 21. Feche e abra o PowerShell depois de instalar e confira com `java -version`.
+O instalador do MariaDB abre uma janela. Nela, defina e guarde a senha do `root` e mantenha a porta 3306. Depois de instalar, feche e abra o PowerShell.
 
 ## Passo a passo no PowerShell
 
@@ -46,6 +46,9 @@ Execute tudo na raiz do projeto (a pasta deste README).
 ```powershell
 # 0. Libera a execução de scripts só nesta janela
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+
+# Usa o JDK 21 nesta janela, mesmo que haja outro Java no computador
+$env:JAVA_HOME = (Get-ChildItem "C:\Program Files\Eclipse Adoptium\jdk-21*" | Select-Object -Last 1).FullName
 
 # 1. Cria bancos, usuários, tabelas e dados de exemplo (pede a senha do root)
 .\scripts\setup-db.ps1
